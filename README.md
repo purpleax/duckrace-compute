@@ -1,0 +1,156 @@
+# Pond Dash on Fastly Compute
+
+[Play Pond Dash](https://purely-evolving-hyena.edgecompute.app)
+
+Pond Dash serves the duck race and Wheel of Names from a single
+Fastly Compute package. The browser runs the game and stores saved lists.
+The service needs no origin server, database or external asset store.
+
+Enter a list of names, press start, and watch the ducks race down the river. The
+winner is drawn at random before the race begins, so every name has the same
+chance; the surges, fades and hazards only decide how the race looks.
+
+## Features
+
+- **Duck race** with 2 to 200 named entrants
+- **Wheel of Names** using the same list as the race
+- **Race times** of 1, 2 or 3 minutes, or a custom time from 5 to 600 seconds
+- **Pause, Continue and Clear** during a race
+- **Full-screen race view** as soon as the race starts, sized for an iPad or projector
+- **Race caller** banner (optional) that calls lead changes, runs from the back and the winner
+- **A field that strings out** over the second half of the race, so the leaders reach the line in the clear (a photo finish stays bunched)
+- **Final stretch** mode, **photo finishes** in about one race in four, and a **podium**
+- **Distance markers**, a **leader spotlight** and a live top-five leaderboard
+- **River hazards and boosts** (optional): whirlpools, lily pads and fast currents
+- **Saved name lists**, kept in the browser
+
+## Build and run
+
+Use Node.js 22.12 or later, npm and the Fastly CLI.
+
+```sh
+git clone https://github.com/purpleax/duckrace-compute.git
+cd duckrace-compute
+npm ci
+npm test
+fastly compute serve
+```
+
+Open http://127.0.0.1:7676 and run `node scripts/verify.mjs` in another terminal.
+The check compares each HTTP response with the local build and tests HEAD,
+unsupported methods and missing paths.
+
+## Deploy
+
+Authenticate the Fastly CLI and set `FASTLY_SERVICE_ID` to the target Compute
+service ID for updates. For a new service, leave it unset and follow the CLI
+prompts. Fastly may write the new service ID to your local manifest.
+
+```sh
+fastly compute publish
+```
+
+Run `node scripts/verify.mjs https://your-domain.example` with the deployed URL
+from the same checkout. Rebuild and publish whenever the game or sprites change.
+The build embeds the Vite output in WebAssembly. Browsers revalidate the HTML
+and can cache fingerprinted assets for a year.
+
+## Using the app
+
+### 1. Set up the entrants
+
+In the **Entrants** panel, type or paste one name per line. Up to 200 are used.
+
+The duck race and the wheel always use this same list.
+
+To keep a list for later, type a name in **List name** and press **Save**. Saved
+lists appear as buttons under the box: press one to load it, or the ✕ beside it
+to delete it. Lists are stored in the browser you are using, so they do not
+follow you to another device.
+
+### 2. Choose the race time
+
+Press **1 min**, **2 min** or **3 min**, or type a number of seconds in
+**Custom (seconds)**. The time is how long it takes the winner to reach the
+finish line.
+
+Tick **River hazards and boosts** to add whirlpools, lily pads and fast currents
+to the river.
+
+Tick **Race commentary** to show the race caller's banner along the bottom of
+the race. It is off unless you turn it on. The winner is always announced.
+
+### 3. Run the race
+
+Press **Start race**. The race takes over the whole screen and counts down from
+three.
+
+| Control | What it does |
+| --- | --- |
+| **Pause** / **Continue** | Freezes and resumes the race and the clock. |
+| **Clear** | Stops the race and returns to the setup page. All names are kept. |
+| 🔊 | Turns sound on or off. |
+| ⛶ | Switches the browser's own full-screen mode on or off. |
+
+During the race:
+
+- The clock counts down to the moment the winner crosses the line.
+- The leaderboard shows the top five, with arrows for ducks moving up or down.
+- The leader has a gold ring on the water and a gold name bubble.
+- If **Race commentary** is ticked, the banner along the bottom calls the race.
+- Signs on the bank mark **¾ to go**, **halfway** and **¼ to go**.
+- For the last 15 seconds the clock turns red and surges come more often.
+
+### 4. Results
+
+When the winner crosses the line the results card shows the winner, a podium
+for first, second and third, and the full finishing order.
+
+- **Race again** starts a new race with the same names.
+- **Clear** returns to the setup page with the names kept.
+- **Edit list** returns to the setup page and puts the cursor in the list.
+
+The winner is never removed from the list. Edit the list yourself if you want to
+take a name out.
+
+### Wheel of Names
+
+Press **Wheel of Names** at the top of the setup page. Press **Spin the wheel**,
+or click the wheel itself. It spins for a few seconds and stops with the winner
+under the pointer. Slice labels are hidden when there are more than 60 entrants;
+the winner is still shown on the results card.
+
+## Fairness
+
+The finishing order is shuffled with the browser's cryptographic random source
+before the race starts. Each duck's run is then shaped so that it reaches the
+line in that order. Position in the list has no effect on the result.
+
+In a simulation of 100,000 races with 25 entrants, every list position won
+between 3.88% and 4.12% of the time, against a fair share of 4%. Short runs are
+naturally streaky: over 50 races it is normal for one name to win five or six
+times and for two or three names not to win at all.
+
+## Development
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Starts a local development server with live reload. |
+| `npm test` | Runs the race engine tests, including the fairness checks. |
+| `npm run build` | Type-checks and builds the production files into `dist/`. |
+
+### Project layout
+
+| Path | Contents |
+| --- | --- |
+| `src/raceEngine.ts` | Draws the result and builds each duck's run. No drawing code. |
+| `src/scene.ts` | Canvas drawing for the river, ducks, hazards and the wheel. |
+| `duck-sprites/` | The duck pictures. Every PNG in this folder is used; add or remove files to change the cast. |
+| `src/commentary.ts` | The race caller. |
+| `src/main.ts` | Page wiring, race flow, pause and clear, results. |
+| `src/store.ts` | Settings and saved lists (browser local storage). |
+| `src/audio.ts` | Synthesised sound effects. |
+| `tests/` | Engine tests. |
+| `scripts/assets.mjs` | Lists generated files and their media types. |
+| `compute.js` | Embeds and serves the game files. |
+| `fastly.toml` | Fastly Compute build settings. |
