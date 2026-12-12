@@ -1,6 +1,6 @@
 # Pond Dash on Fastly Compute
 
-[Play Pond Dash](https://purely-evolving-hyena.edgecompute.app)
+[Play Pond Dash](https://duckrace.mediakumo.com)
 
 Pond Dash serves the duck race and Wheel of Names from a single
 Fastly Compute package. The browser runs the game and stores saved lists.
