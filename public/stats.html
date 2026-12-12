@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Usage · Pond Dash</title>
+<link rel="stylesheet" href="/stats.css">
+<script defer src="/stats.js"></script>
+<main>
+  <header><a href="/">🦆 &nbsp;Pond Dash</a><button id="refresh">↻ &nbsp;Refresh</button></header>
+  <section><h1>Game activity</h1>
+    <select id="range" aria-label="Date range"><option value="1">Today</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option></select>
+  </section>
+  <p role="status" id="status">Loading activity…</p>
+  <div id="results" hidden>
+    <div class="cards" id="metrics"></div>
+    <article><section><h2>Daily activity</h2><select id="metric" aria-label="Daily metric">
+      <option value="open">App opens</option><option value="finish">Races finished</option><option value="start">Race starts</option>
+      <option value="spin">Wheel spins</option><option value="ips">Distinct IPs</option></select></section>
+      <div id="chart"></div>
+    </article>
+    <h2>Where people play</h2>
+    <p>App opens by approximate IP location. Cities and networks only include days with at least five distinct opening IPs in that group.</p>
+    <div class="places"><article><h3>Countries</h3><div id="countries"></div></article>
+      <article><h3>Cities</h3><div id="cities"></div></article><article><h3>Networks</h3><div id="networks"></div></article></div>
+  </div>
+  <footer>Days use UTC. Opens include reloads. Daily IP counts include any game activity and can count shared connections as one. Entrants and race time cover completed races. Public event counts are estimates and can be affected by bots or blocked requests.</footer>
+</main>
+</html>

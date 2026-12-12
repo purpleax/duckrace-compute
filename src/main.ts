@@ -7,6 +7,16 @@ import { randFloat, randInt, shuffle } from './random';
 import { drawRace, drawWheel, duckPortrait, PHOTO_FINISH_LEAD } from './scene';
 import { clamp, getEntrants, MAX_DURATION, MAX_ENTRANTS, MIN_DURATION, parseNames, save, state } from './store';
 
+function countUsage(event: string) {
+  if (import.meta.env.DEV) return;
+  void fetch('/api/usage', {
+    method: 'POST', headers: { 'X-Game-Event': event },
+    keepalive: true, credentials: 'omit', referrerPolicy: 'no-referrer',
+  }).catch(() => {}); // Analytics must never interrupt play.
+}
+
+countUsage('open');
+
 type Phase = 'idle' | 'countdown' | 'racing' | 'finished' | 'spinning' | 'spun';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -285,6 +295,7 @@ async function startRace(): Promise<void> {
   raceT = 0;
   nextQuack = performance.now() + 700;
   phase = 'racing';
+  countUsage('start');
   render();
   await sleep(700);
   if (id === runId) countdownEl.hidden = true;
@@ -296,6 +307,7 @@ function finishRace(): void {
   const order = race.order.map((i) => raceNames[i]);
   const podium = race.order.slice(0, 3);
   phase = 'finished';
+  countUsage(`finish-${raceNames.length}-${race.duration}`);
   fanfare();
   burst(W, H);
   flashEl.classList.remove('go');
@@ -335,6 +347,7 @@ function finishSpin(): void {
   wheelRot = spin.to % (Math.PI * 2);
   spin = null;
   phase = 'spun';
+  countUsage('spin');
   fanfare();
   burst(W, H);
   render();

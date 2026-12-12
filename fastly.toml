@@ -9,3 +9,6 @@ name = "duckrace-compute"
 
 [scripts]
 build = "npm run build:compute"
+
+[local_server.kv_stores]
+duckrace_usage = []

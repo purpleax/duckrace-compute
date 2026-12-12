@@ -154,3 +154,23 @@ times and for two or three names not to win at all.
 | `scripts/assets.mjs` | Lists generated files and their media types. |
 | `compute.js` | Embeds and serves the game files. |
 | `fastly.toml` | Fastly Compute build settings. |
+
+## Usage dashboard
+
+Open `/stats` on the Compute service. The page is public, unlinked and marked
+noindex. Use `fastly compute serve` for local tracking. Vite development mode
+does not send events. Before deploying a new service, link a dedicated Fastly
+KV store under the alias `duckrace_usage`.
+
+The browser sends an event on app load, race start after countdown, race finish
+(with entrant count and configured seconds), and completed spin. No player names
+or results are sent. Fastly adds approximate IP geography and network information.
+A daily salted digest counts distinct addresses. The salt expires after 24 hours
+and event keys expire after 30 days. Neither raw IPs nor exact coordinates are
+written to KV. Cities and networks are shown only for days with at least five
+distinct opening addresses in the group.
+
+Reports cover the current UTC day and 29 preceding dates. The API reads up to
+eight pages of 1,000 keys, newest days first, and flags incomplete reports.
+Events are best effort. Same-origin checks limit browser submissions, but
+automated clients can submit events. Counts are unsuitable for billing.
