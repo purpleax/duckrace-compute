@@ -1,4 +1,5 @@
 import './style.css';
+import { pointerPosition } from './wheel';
 import { beep, fanfare, horn, quack, setMuted, tick } from './audio';
 import { RaceCaller } from './commentary';
 import { burst, clearConfetti, drawConfetti } from './confetti';
@@ -334,7 +335,7 @@ function startSpin(): void {
   const target = -(winner + 0.12 + randFloat() * 0.76) * arc;
   const turn = Math.PI * 2;
   const delta = ((((target - wheelRot) % turn) + turn) % turn) + turn * (6 + randInt(3));
-  spin = { from: wheelRot, to: wheelRot + delta, start: performance.now(), dur: 6500, winner };
+  spin = { from: wheelRot, to: wheelRot + delta, start: performance.now(), dur: n > 60 ? 8500 : 6500, winner };
   lastSlice = -1;
   phase = 'spinning';
   render();
@@ -433,9 +434,11 @@ function frame(now: number): void {
     const names = phase === 'idle' ? entrants : wheelNames;
     if (spin) {
       const k = Math.min(1, (now - spin.start) / spin.dur);
-      wheelRot = spin.from + (spin.to - spin.from) * (1 - Math.pow(1 - k, 4));
-      const turn = Math.PI * 2;
-      const slice = Math.floor(((((-wheelRot % turn) + turn) % turn) / turn) * names.length);
+      const left = 1 - k;
+      // Keep the final few names moving visibly without changing the stopping angle.
+      const remaining = names.length > 60 ? 0.988 * left ** 6 + 0.012 * left ** 2 : left ** 4;
+      wheelRot = spin.from + (spin.to - spin.from) * (1 - remaining);
+      const slice = Math.floor(pointerPosition(wheelRot, names.length));
       if (slice !== lastSlice && now - lastTick > 35) {
         tick();
         lastTick = now;

@@ -117,8 +117,9 @@ take a name out.
 
 Press **Wheel of Names** at the top of the setup page. Press **Spin the wheel**,
 or click the wheel itself. It spins for a few seconds and stops with the winner
-under the pointer. Slice labels are hidden when there are more than 60 entrants;
-the winner is still shown on the results card.
+under the pointer. Every slice shows its name. With 20 or more entrants,
+an enlarged strip tracks the names passing the pointer. Above 60 entrants,
+the wheel takes two extra seconds to slow down.
 
 ## Fairness
 

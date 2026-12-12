@@ -1,3 +1,4 @@
+import { nearbySlices, pointerPosition } from './wheel';
 import type { HazardKind, Race } from './raceEngine';
 
 export interface RaceSceneState {
@@ -531,6 +532,50 @@ export function drawRace(ctx: Ctx, W: number, H: number, s: RaceSceneState): voi
   for (const draw of starTags) draw();
 }
 
+function sliceColor(index: number, count: number): string {
+  return `hsl(${(index * 360) / count} 85% ${index % 2 ? 70 : 62}%)`;
+}
+
+// A moving enlargement of the rim. Each row passes the beak at the same
+// instant as its wedge, including when the wheel wraps past the first name.
+function drawPointerNames(ctx: Ctx, x: number, y: number, width: number, names: string[], rot: number) {
+  const row = Math.min(54, width * 0.22, y * 0.29);
+  const radius = row < 29 || y < 175 ? 1 : 2;
+  const half = row * (radius + 0.5);
+  const navy = '#1d2b53';
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.beginPath();
+  ctx.roundRect(0, -half, width, half * 2, row * 0.4);
+  ctx.fillStyle = '#fff';
+  ctx.fill();
+  ctx.strokeStyle = navy;
+  ctx.lineWidth = Math.max(2, row * 0.09);
+  ctx.stroke();
+  ctx.clip();
+  const pos = pointerPosition(rot, names.length);
+  for (const {index, offset, selected} of nearbySlices(pos, names.length, radius + 1)) {
+    const mid = offset * row;
+    if (selected) {
+      ctx.fillStyle = '#ffda59';
+      ctx.fillRect(0, mid - row / 2, width, row);
+    }
+    ctx.fillStyle = sliceColor(index, names.length);
+    ctx.beginPath();
+    ctx.arc(row * 0.43, mid, row * 0.16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = navy;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = navy;
+    ctx.font = `${selected ? 900 : 650} ${Math.max(12, row * (selected ? 0.52 : 0.43))}px ${FONT}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(names[index], row * 0.78, mid, width - row);
+  }
+  ctx.restore();
+}
+
 export function drawWheel(ctx: Ctx, W: number, H: number, names: string[], rot: number, time: number): void {
   const bg = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * 0.7);
   bg.addColorStop(0, '#d9f3ff');
@@ -547,9 +592,11 @@ export function drawWheel(ctx: Ctx, W: number, H: number, names: string[], rot: 
   }
 
   const n = names.length;
-  const cx = W / 2;
+  const magnify = n >= 20;
+  const panel = magnify ? Math.min(W * 0.34, 330) : 0;
+  const cx = (W - panel) / 2;
   const cy = H / 2;
-  const R = Math.min(W, H) * 0.44;
+  const R = Math.min(W - panel, H) * 0.44;
 
   ctx.fillStyle = 'rgba(29,43,83,0.18)';
   ctx.beginPath();
@@ -568,7 +615,7 @@ export function drawWheel(ctx: Ctx, W: number, H: number, names: string[], rot: 
   }
   const arc = (Math.PI * 2) / Math.max(n, 1);
   for (let i = 0; i < n; i++) {
-    ctx.fillStyle = `hsl(${(i * 360) / n} 85% ${i % 2 ? 70 : 62}%)`;
+    ctx.fillStyle = sliceColor(i, n);
     ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.arc(0, 0, R, i * arc, (i + 1) * arc);
@@ -581,19 +628,16 @@ export function drawWheel(ctx: Ctx, W: number, H: number, names: string[], rot: 
     }
   }
 
-  if (n > 0 && n <= 60) {
-    const fs = Math.max(9, Math.min(R * 0.11, arc * R * 0.62 * 0.8));
+  if (n > 0) {
+    const fs = Math.min(R * 0.11, arc * R * 0.56);
     ctx.font = `700 ${fs}px ${FONT}`;
     ctx.fillStyle = '#1d2b53';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
-    const maxW = R * 0.66;
     for (let i = 0; i < n; i++) {
-      let label = names[i];
-      while (label.length > 1 && ctx.measureText(label).width > maxW) label = label.slice(0, -2) + '…';
       ctx.save();
       ctx.rotate((i + 0.5) * arc);
-      ctx.fillText(label, R - R * 0.07, 0);
+      ctx.fillText(names[i], R * 0.93, 0, R * (n >= 20 ? 0.44 : 0.66));
       ctx.restore();
     }
   }
@@ -630,4 +674,9 @@ export function drawWheel(ctx: Ctx, W: number, H: number, names: string[], rot: 
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
+
+  if (magnify) {
+    const left = px + R * 0.13;
+    drawPointerNames(ctx, left, cy, Math.min(panel, W - left - 10), names, rot);
+  }
 }
