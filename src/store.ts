@@ -12,6 +12,7 @@ export interface State {
   muted: boolean;
   /** Whirlpools, lily pads and fast currents on the river. */
   hazards: boolean;
+  leaderboard: boolean;
   /** The race caller's running commentary along the bottom of the race. */
   commentary: boolean;
   saved: SavedList[];
@@ -29,6 +30,7 @@ const defaults: State = {
   duration: 60,
   muted: false,
   hazards: false,
+  leaderboard: true,
   commentary: false,
   saved: [],
 };
@@ -47,6 +49,7 @@ function load(): State {
       if (Number.isFinite(raw.duration)) s.duration = clamp(Math.round(raw.duration), MIN_DURATION, MAX_DURATION);
       if (typeof raw.muted === 'boolean') s.muted = raw.muted;
       if (typeof raw.hazards === 'boolean') s.hazards = raw.hazards;
+      if (typeof raw.leaderboard === 'boolean') s.leaderboard = raw.leaderboard;
       if (typeof raw.commentary === 'boolean') s.commentary = raw.commentary;
       if (Array.isArray(raw.saved)) {
         s.saved = raw.saved.filter(

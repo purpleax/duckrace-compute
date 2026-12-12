@@ -53,6 +53,7 @@ const namesEl = $<HTMLTextAreaElement>('names');
 const namesNote = $('names-note');
 const durationEl = $<HTMLInputElement>('duration');
 const hazardsEl = $<HTMLInputElement>('hazards');
+const leaderboardEl = $<HTMLInputElement>('leaderboard');
 const commentaryEl = $<HTMLInputElement>('commentary');
 const countEl = $('count');
 const listNameEl = $<HTMLInputElement>('list-name');
@@ -361,6 +362,7 @@ function updateHud(t: number, now: number): void {
   if (!race || now - lastHud < 150) return;
   lastHud = now;
   timerEl.textContent = formatTime(race.duration - t);
+  if (!state.leaderboard) return;
   const rank = race.ranking(t);
   const top = rank.slice(0, Math.min(5, race.count));
   while (leadersEl.children.length < top.length) {
@@ -508,6 +510,10 @@ hazardsEl.addEventListener('change', () => {
   state.hazards = hazardsEl.checked;
   save();
 });
+leaderboardEl.addEventListener('change', () => {
+  state.leaderboard = leaderboardEl.checked;
+  save();
+});
 commentaryEl.addEventListener('change', () => {
   state.commentary = commentaryEl.checked;
   if (!state.commentary && phase !== 'finished') callerEl.hidden = true;
@@ -563,6 +569,7 @@ setMuted(state.muted);
 namesEl.value = state.names;
 durationEl.value = String(state.duration);
 hazardsEl.checked = state.hazards;
+leaderboardEl.checked = state.leaderboard;
 commentaryEl.checked = state.commentary;
 resize();
 renderSaved();

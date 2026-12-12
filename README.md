@@ -20,7 +20,7 @@ chance; the surges, fades and hazards only decide how the race looks.
 - **Race caller** banner (optional) that calls lead changes, runs from the back and the winner
 - **A field that strings out** over the second half of the race, so the leaders reach the line in the clear (a photo finish stays bunched)
 - **Final stretch** mode, **photo finishes** in about one race in four, and a **podium**
-- **Distance markers**, a **leader spotlight** and a live top-five leaderboard
+- **Distance markers**, a **leader spotlight** and an optional live top-five leaderboard
 - **River hazards and boosts** (optional): whirlpools, lily pads and fast currents
 - **Saved name lists**, kept in the browser
 
@@ -77,6 +77,9 @@ finish line.
 Tick **River hazards and boosts** to add whirlpools, lily pads and fast currents
 to the river.
 
+Untick **Show leaderboard** to hide the live top five. The browser remembers
+your choice. The podium and full finishing order still appear after the race.
+
 Tick **Race commentary** to show the race caller's banner along the bottom of
 the race. It is off unless you turn it on. The winner is always announced.
 
@@ -95,7 +98,7 @@ three.
 During the race:
 
 - The clock counts down to the moment the winner crosses the line.
-- The leaderboard shows the top five, with arrows for ducks moving up or down.
+- When enabled, the leaderboard shows the top five, with arrows for ducks moving up or down.
 - The leader has a gold ring on the water and a gold name bubble.
 - If **Race commentary** is ticked, the banner along the bottom calls the race.
 - Signs on the bank mark **¾ to go**, **halfway** and **¼ to go**.
