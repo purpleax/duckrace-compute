@@ -15,7 +15,7 @@ chance; the surges, fades and hazards only decide how the race looks.
 - **Duck race** with 2 to 200 named entrants
 - **Wheel of Names** using the same list as the race
 - **Race times** of 1, 2 or 3 minutes, or a custom time from 5 to 600 seconds
-- **Pause, Continue and Clear** during a race
+- **Pause, Continue and Back** during a race
 - **Full-screen race view** as soon as the race starts, sized for an iPad or projector
 - **Race caller** banner (optional) that calls lead changes, runs from the back and the winner
 - **A field that strings out** over the second half of the race, so the leaders reach the line in the clear (a photo finish stays bunched)
@@ -88,7 +88,7 @@ three.
 | Control | What it does |
 | --- | --- |
 | **Pause** / **Continue** | Freezes and resumes the race and the clock. |
-| **Clear** | Stops the race and returns to the setup page. All names are kept. |
+| **Back** | Stops the race and returns to the setup page. All names are kept. |
 | 🔊 | Turns sound on or off. |
 | ⛶ | Switches the browser's own full-screen mode on or off. |
 
@@ -107,7 +107,7 @@ When the winner crosses the line the results card shows the winner, a podium
 for first, second and third, and the full finishing order.
 
 - **Race again** starts a new race with the same names.
-- **Clear** returns to the setup page with the names kept.
+- **Back** returns to the setup page with the names kept.
 - **Edit list** returns to the setup page and puts the cursor in the list.
 
 The winner is never removed from the list. Edit the list yourself if you want to
