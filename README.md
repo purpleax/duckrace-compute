@@ -106,8 +106,13 @@ During the race:
 
 ### 4. Results
 
-When the winner crosses the line the results card shows the winner, a podium
-for first, second and third, and the full finishing order.
+When the winner crosses the line the view holds on the finish for 10 seconds,
+with fireworks, confetti and a cheering crowd, while the ducks come home and the
+winner's name stays on screen. After a photo finish, a framed still of the moment
+the winner touched the line hangs beside it. **Back** skips the celebrations.
+
+The results card then shows the winner, a podium for first, second and third,
+and the full finishing order.
 
 - **Race again** starts a new race with the same names.
 - **Back** returns to the setup page with the names kept.
@@ -153,6 +158,7 @@ times and for two or three names not to win at all.
 | `src/commentary.ts` | The race caller. |
 | `src/main.ts` | Page wiring, race flow, pause and clear, results. |
 | `src/store.ts` | Settings and saved lists (browser local storage). |
+| `src/finish.ts` | How long the finish is held, and where the ducks and camera come to rest. |
 | `src/audio.ts` | Synthesised sound effects. |
 | `tests/` | Engine tests. |
 | `scripts/assets.mjs` | Lists generated files and their media types. |

@@ -81,3 +81,35 @@ export function horn(): void {
   tone(294, 0.9, { type: 'sawtooth', vol: 0.07 });
   tone(349, 0.9, { type: 'square', vol: 0.03 });
 }
+
+/** Filtered noise, the raw material for crowds and fireworks. */
+function noise(dur: number, freq: number, vol: number, attack: number): void {
+  const ac = audio();
+  if (!ac) return;
+  const buffer = ac.createBuffer(1, Math.ceil(ac.sampleRate * dur), ac.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  const source = ac.createBufferSource();
+  const filter = ac.createBiquadFilter();
+  const gain = ac.createGain();
+  source.buffer = buffer;
+  filter.type = 'bandpass';
+  filter.frequency.value = freq;
+  filter.Q.value = 0.7;
+  const t0 = ac.currentTime;
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.exponentialRampToValueAtTime(vol, t0 + attack);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  source.connect(filter).connect(gain).connect(ac.destination);
+  source.start(t0);
+}
+
+/** The crowd on the bank roars, then settles. */
+export function cheer(): void {
+  noise(5, 1100, 0.16, 0.5);
+}
+
+/** A firework going off. */
+export function bang(): void {
+  noise(0.5, 320, 0.2, 0.01);
+}

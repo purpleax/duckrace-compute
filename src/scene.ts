@@ -1,4 +1,5 @@
 import { nearbySlices, pointerPosition } from './wheel';
+import { finishLineAt, glide, LINE_AT_FINISH } from './finish';
 import type { HazardKind, Race } from './raceEngine';
 
 export interface RaceSceneState {
@@ -213,6 +214,27 @@ function drawHazard(ctx: Ctx, kind: HazardKind, x: number, y: number, s: number,
   ctx.restore();
 }
 
+/** Golden beams turning behind the winner. */
+function drawRays(ctx: Ctx, x: number, y: number, r: number, time: number): void {
+  const glow = ctx.createRadialGradient(x, y, r * 0.15, x, y, r);
+  glow.addColorStop(0, 'rgba(255,226,92,0.9)');
+  glow.addColorStop(1, 'rgba(255,226,92,0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  for (let k = 0; k < 12; k++) {
+    const a = time * 0.5 + (k * TAU) / 12;
+    ctx.moveTo(x, y);
+    ctx.arc(x, y, r, a, a + TAU / 24);
+    ctx.closePath();
+  }
+  ctx.fill();
+}
+
+/** How high a duck that has finished is hopping for joy, in body lengths. */
+function hopHeight(time: number, i: number, won: boolean): number {
+  return Math.abs(Math.sin(time * (won ? 6 : 5) + (won ? 0 : i * 1.3))) * (won ? 0.26 : 0.1);
+}
+
 function drawDuck(
   ctx: Ctx,
   sprite: Sprite,
@@ -223,6 +245,7 @@ function drawDuck(
   moving: boolean,
   pace: number,
   effect: HazardKind | null,
+  hop: number,
 ): void {
   const s = sprite.size;
   const surging = moving && pace > 1.35;
@@ -266,7 +289,7 @@ function drawDuck(
   ctx.fill();
 
   ctx.save();
-  ctx.translate(x, y + bob);
+  ctx.translate(x, y + bob - hop);
   ctx.rotate(tilt);
   ctx.drawImage(sprite.canvas, -ORIGIN_X * s, -ORIGIN_Y * s, SPRITE_W * s, SPRITE_H * s);
   ctx.restore();
@@ -325,13 +348,15 @@ export function drawRace(ctx: Ctx, W: number, H: number, s: RaceSceneState): voi
   let lead = 0;
   for (let i = 0; i < n; i++) {
     pos[i] = race ? race.progress(i, s.t) : 0;
+    if (race && s.t >= race.finishTime[i]) pos[i] = 1 + (glide(race, i, s.t, L / W) * W) / L;
     if (pos[i] > lead) lead = pos[i];
   }
   // The camera travels at the race's even pace so the river never stalls when the
   // leader eases up; it only speeds up if a breakaway would leave the screen.
   const paceLine = race ? s.t / race.duration : 0;
   const follow = Math.max(paceLine * L - 0.5 * W, lead * L - 0.88 * W);
-  const cam = Math.min(Math.max(follow, -0.3 * W), L - 0.85 * W);
+  // Once the winner is home it holds on the finish, moving on just enough to keep the winners in view.
+  const cam = Math.min(Math.max(follow, -0.3 * W), L - (race ? finishLineAt(race, s.t) : LINE_AT_FINISH) * W);
 
   // Grassy bank.
   const bank = ctx.createLinearGradient(0, 0, 0, riverTop);
@@ -510,8 +535,11 @@ export function drawRace(ctx: Ctx, W: number, H: number, s: RaceSceneState): voi
     const stagger = hash(i + 300) * size * 2.4 * Math.max(0, 1 - pos[i] / 0.12);
     const x = pos[i] * L - cam - ds * 0.74 - stagger;
     if (x < -ds * 4 || x > W + ds * 2) continue;
+    const won = race !== null && s.t >= race.duration && i === race.order[0];
+    const hop = race && s.t >= race.finishTime[i] ? hopHeight(time, i, won) * ds : 0;
     const y = laneY(i);
     if (x > -ds * 1.2) {
+      if (won) drawRays(ctx, x, y - ds * 0.2, ds * 1.7, time);
       if (i === leader) {
         const pulse = 0.5 + 0.5 * Math.sin(time * 5);
         ctx.strokeStyle = `rgba(255,214,48,${0.65 + 0.3 * pulse})`;
@@ -521,15 +549,32 @@ export function drawRace(ctx: Ctx, W: number, H: number, s: RaceSceneState): voi
         ctx.stroke();
       }
       const effect = race && s.moving ? race.effect(i, s.t) : null;
-      drawDuck(ctx, getSprite(i, ds, spriteScale), x, y, time, i, s.moving, race ? race.pace(i, s.t) : 1, effect);
+      drawDuck(ctx, getSprite(i, ds, spriteScale), x, y, time, i, s.moving, race ? race.pace(i, s.t) : 1, effect, hop);
     }
     if (starring.has(i)) {
-      starTags.push(() => drawTag(ctx, s.names[i], x - ds * 0.04, y - ds * 0.96, Math.max(11, ds * 0.24), W, '#ffd23f'));
+      starTags.push(() => drawTag(ctx, s.names[i], x - ds * 0.04, y - hop - ds * 0.96, Math.max(11, ds * 0.24), W, '#ffd23f'));
     } else {
-      drawTag(ctx, s.names[i], x - ds * 0.04, y - ds * 0.96, Math.max(10, ds * tagScale), W, '#fff');
+      drawTag(ctx, s.names[i], x - ds * 0.04, y - hop - ds * 0.96, Math.max(10, ds * tagScale), W, '#fff');
     }
   }
   for (const draw of starTags) draw();
+}
+
+/**
+ * A still of the finish line, copied from the race canvas as the winner touches
+ * it, with the camera's hairline drawn down the line.
+ */
+export function finishPhoto(source: HTMLCanvasElement, W: number, H: number): HTMLCanvasElement {
+  const scale = source.width / W;
+  const w = Math.min(W, H * 0.8);
+  const photo = document.createElement('canvas');
+  photo.width = Math.round(w * scale);
+  photo.height = source.height;
+  const g = photo.getContext('2d')!;
+  g.drawImage(source, source.width - photo.width, 0, photo.width, photo.height, 0, 0, photo.width, photo.height);
+  g.fillStyle = '#ff2d2d';
+  g.fillRect(photo.width - (1 - LINE_AT_FINISH) * W * scale, 0, Math.max(2, 2 * scale), photo.height);
+  return photo;
 }
 
 function sliceColor(index: number, count: number): string {

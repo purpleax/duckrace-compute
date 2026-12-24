@@ -1,11 +1,12 @@
 import './style.css';
 import { pointerPosition } from './wheel';
-import { beep, fanfare, horn, quack, setMuted, tick } from './audio';
+import { bang, beep, cheer, fanfare, horn, quack, setMuted, tick } from './audio';
 import { RaceCaller } from './commentary';
-import { burst, clearConfetti, drawConfetti } from './confetti';
+import { burst, clearConfetti, drawConfetti, firework } from './confetti';
+import { FINISH_HOLD_MS } from './finish';
 import { createRace, type Race } from './raceEngine';
 import { randFloat, randInt, shuffle } from './random';
-import { drawRace, drawWheel, duckPortrait, PHOTO_FINISH_LEAD } from './scene';
+import { drawRace, drawWheel, duckPortrait, finishPhoto, PHOTO_FINISH_LEAD } from './scene';
 import { clamp, getEntrants, MAX_DURATION, MAX_ENTRANTS, MIN_DURATION, parseNames, save, state } from './store';
 
 function countUsage(event: string) {
@@ -42,6 +43,9 @@ const podiumEl = $('podium');
 const callerEl = $('caller');
 const bannerEl = $('banner');
 const flashEl = $('flash');
+const photoEl = $('photo');
+const photoPictureEl = $('photo-picture');
+const photoPlacesEl = $('photo-places');
 const againBtn = $<HTMLButtonElement>('again');
 const editBtn = $<HTMLButtonElement>('edit');
 const pauseBtn = $<HTMLButtonElement>('pause');
@@ -84,6 +88,8 @@ let nextQuack = 0;
 let lastHud = 0;
 let runId = 0;
 let paused = false;
+/** Set as the winner touches the line, so the next frame drawn is kept as the photo. */
+let photoDue = false;
 
 // Wheel state.
 let wheelRot = 0;
@@ -191,6 +197,8 @@ function reset(): void {
   placeBefore = [];
   callerEl.hidden = true;
   bannerEl.hidden = true;
+  photoEl.hidden = true;
+  photoDue = false;
   stage.classList.remove('stretch');
   leadersEl.replaceChildren();
   delete resultsEl.dataset.ready;
@@ -303,6 +311,45 @@ async function startRace(): Promise<void> {
   if (id === runId) countdownEl.hidden = true;
 }
 
+const calmMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+/** Fireworks, confetti and noise from the winner crossing the line until the results card. */
+async function celebrate(id: number): Promise<void> {
+  cheer();
+  const until = performance.now() + FINISH_HOLD_MS - 1200;
+  for (let n = 1; performance.now() < until; n++) {
+    await sleep(700);
+    if (id !== runId) return;
+    if (!calmMotion.matches) firework(W, H);
+    bang();
+    if (n % 2 === 0) quack();
+    if (n % 4 === 0) burst(W, H);
+    if (n === 7) {
+      fanfare();
+      cheer();
+    }
+  }
+}
+
+/** Keeps the frame just drawn and hangs it, framed, beside the finish line. */
+function hangPhoto(): void {
+  if (!race) return;
+  const id = runId;
+  const [first, second] = race.order;
+  photoPictureEl.replaceChildren(finishPhoto(canvas, W, H));
+  photoPlacesEl.replaceChildren(
+    ...[first, second].map((duck) => {
+      const li = document.createElement('li');
+      li.textContent = raceNames[duck];
+      return li;
+    }),
+  );
+  // Let everyone watch the ducks cross before the photo comes up.
+  setTimeout(() => {
+    if (id === runId) photoEl.hidden = false;
+  }, 1500);
+}
+
 function finishRace(): void {
   if (!race) return;
   const id = runId;
@@ -317,12 +364,15 @@ function finishRace(): void {
   flashEl.classList.add('go');
   say(race.photoFinish ? `${order[0]} WINS by a beak!` : `${order[0]} WINS!`, performance.now(), true);
   callerUntil = Infinity;
+  photoDue = race.photoFinish;
+  void celebrate(id);
   render();
   setTimeout(() => {
     if (id !== runId) return;
     callerEl.hidden = true;
+    photoEl.hidden = true;
     showResults(order[0], order, podium);
-  }, 3200);
+  }, FINISH_HOLD_MS);
 }
 
 function startSpin(): void {
@@ -432,6 +482,10 @@ function frame(now: number): void {
       duration: state.duration,
       moving: (phase === 'racing' && !paused) || (phase === 'finished' && !!race && t < race.lastFinish + 4),
     });
+    if (photoDue) {
+      photoDue = false;
+      hangPhoto();
+    }
   } else {
     const names = phase === 'idle' ? entrants : wheelNames;
     if (spin) {
