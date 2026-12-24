@@ -84,13 +84,19 @@ const GAP_PLACES = 18;
 const HAZARD_KINDS: HazardKind[] = ['whirlpool', 'current', 'lilypad'];
 /** Bread is listed twice so the crowd helps about as often as any one missile hurts. */
 const THROWN_ITEMS: ThrownItem[] = ['tomato', 'pie', 'ball', 'boot', 'bread', 'bread'];
-/** Average seconds between throws that hit, and between throws that miss. */
-const HIT_EVERY = 4;
-const MISS_EVERY = 1.6;
+/** Average seconds between throws that hit in a field of ten or fewer, and between throws that miss. */
+const HIT_EVERY = 5;
+const MISS_EVERY = 2.4;
+/** Speed of a duck that has just been hit, and of one racing after bread. */
+const HIT_SPEED = 0.06;
+const BREAD_SPEED = 2.8;
 /** Races at least this long get one food fight, when the whole crowd throws at once. */
 const FOOD_FIGHT_MIN_DURATION = 20;
 export const FOOD_FIGHT_SECONDS = 3;
-const FOOD_FIGHT_THROWS = 18;
+const FOOD_FIGHT_MISSES = 10;
+/** Share of the field hit in a food fight, up to a limit. */
+const FOOD_FIGHT_HITS = 0.4;
+const MAX_FOOD_FIGHT_HITS = 12;
 
 const pick = <T>(items: readonly T[]): T => items[Math.floor(randFloat() * items.length)];
 
@@ -103,41 +109,89 @@ interface Profile {
   events: { knot: number; kind: Effect }[];
 }
 
+interface Hit {
+  duck: number;
+  item: ThrownItem;
+  /** Race seconds at which it lands. */
+  land: number;
+}
+
+/**
+ * Picks who gets hit, by what and when. Every duck is equally likely to be the
+ * target, whatever its place in the list or in the race.
+ */
+function planHits(count: number, duration: number, foodFight: number | null, lastHit: number, spacing: number): Hit[] {
+  const hits: Hit[] = [];
+  const firstHit = duration * 0.18;
+  const add = (duck: number, land: number): void => {
+    if (land < firstHit || land > lastHit) return;
+    // Let a duck get going again before it is hit a second time.
+    if (hits.some((h) => h.duck === duck && Math.abs(h.land - land) < spacing)) return;
+    hits.push({ duck, item: pick(THROWN_ITEMS), land });
+  };
+  const ducks = Array.from({ length: count }, (_, i) => i);
+  if (foodFight !== null) {
+    const targets = Math.min(MAX_FOOD_FIGHT_HITS, Math.ceil(count * FOOD_FIGHT_HITS));
+    for (const duck of shuffle(ducks).slice(0, targets)) add(duck, foodFight + 0.6 + randFloat() * FOOD_FIGHT_SECONDS);
+  }
+  // Bigger fields draw more fire, so a hit is not a rarity among fifty ducks.
+  const throwCount = Math.ceil((duration / HIT_EVERY) * Math.min(4, Math.max(1, count / 10)));
+  for (let k = 0; k < throwCount; k++) add(pick(ducks), firstHit + randFloat() * (lastHit - firstHit));
+  return hits;
+}
+
+/**
+ * The finishing order when the crowd has a say. Each duck draws a random form
+ * for the day, then loses ground for every hit, more so late in the race when
+ * there is less time to recover, and gains it for bread.
+ */
+function orderAfterHits(count: number, duration: number, hits: Hit[]): number[] {
+  const form = Array.from({ length: count }, () => randFloat());
+  for (const { duck, item, land } of hits) {
+    form[duck] += (item === 'bread' ? 0.25 : -0.4) * (0.5 + land / duration);
+  }
+  return shuffle(form.map((_, i) => i)).sort((a, b) => form[b] - form[a]);
+}
+
 interface ProfileOptions {
   knots: number;
   stretchKnot: number;
-  /** Chance at each knot of meeting a hazard, and of being hit by a spectator. */
+  /** Chance at each knot of meeting a hazard. */
   hazardChance: number;
-  hitChance: number;
-  /** No spectator hits a duck from this knot on. */
-  lastHitKnot: number;
+  /** Knots for which a hit stops a duck. */
+  hitHold: number;
 }
 
-function buildProfile({ knots, stretchKnot, hazardChance, hitChance, lastHitKnot }: ProfileOptions): Profile {
+function buildProfile({ knots, stretchKnot, hazardChance, hitHold }: ProfileOptions, hits: Map<number, ThrownItem>): Profile {
   const events: Profile['events'] = [];
   const firstHazardKnot = Math.ceil(knots * 0.18);
   const speed = new Float64Array(knots + 1);
   const covered = new Float64Array(knots + 1);
   let hold = 0; // knots left to hold the current surge or fade
   let held = 1;
+  let struck = false; // the current hold is the work of a spectator
+  let debt = 0; // ground lost to hits, which a duck is not helped to win back
   for (let k = 0; k <= knots; k++) {
     let v: number;
-    if (hold > 0) {
+    const item = hits.get(k);
+    if (item) {
+      // A duck darts after bread; anything else stops it dead.
+      v = held = item === 'bread' ? BREAD_SPEED : HIT_SPEED;
+      hold = hitHold - 1;
+      struck = true;
+      events.push({ knot: k, kind: item });
+    } else if (hold > 0) {
       v = held;
       hold--;
-    } else if (hazardChance > 0 && k >= firstHazardKnot && k < knots - 2 && randFloat() < hazardChance) {
+    } else if (hazardChance > 0 && k >= firstHazardKnot && k < knots - 2 && !hits.has(k + 1) && !hits.has(k + 2) && randFloat() < hazardChance) {
+      struck = false;
       const kind = pick(HAZARD_KINDS);
       // A current flings the duck forward; a whirlpool or lily pad all but stops it.
       v = held = kind === 'current' ? 2 : 0.3;
       hold = 1;
       events.push({ knot: k, kind });
-    } else if (hitChance > 0 && k >= firstHazardKnot && k < lastHitKnot && randFloat() < hitChance) {
-      const item = pick(THROWN_ITEMS);
-      // A duck darts after bread; anything else knocks it back.
-      v = held = item === 'bread' ? 1.9 : 0.35;
-      hold = 1;
-      events.push({ knot: k, kind: item });
     } else {
+      struck = false;
       const surgeChance = k >= stretchKnot ? STRETCH_SURGE_CHANCE : SURGE_CHANCE;
       const roll = randFloat();
       if (roll < surgeChance) {
@@ -152,22 +206,26 @@ function buildProfile({ knots, stretchKnot, hazardChance, hitChance, lastHitKnot
       }
     }
     // Fraction of the track this duck is ahead of (or behind) an even pace.
-    const ahead = k > 0 ? (covered[k - 1] - (k - 1) * MEAN_SPEED) / (knots * MEAN_SPEED) : 0;
-    v *= Math.exp(-RUBBER_BAND * ahead);
-    speed[k] = Math.min(2.4, Math.max(0.3, v));
+    const ahead = k > 0 ? (covered[k - 1] + debt - (k - 1) * MEAN_SPEED) / (knots * MEAN_SPEED) : 0;
+    if (struck) {
+      speed[k] = v;
+      debt += MEAN_SPEED - v;
+    } else {
+      speed[k] = Math.min(2.4, Math.max(0.3, v * Math.exp(-RUBBER_BAND * ahead)));
+    }
     if (k > 0) covered[k] = covered[k - 1] + (speed[k - 1] + speed[k]) / 2;
   }
   return { speed, covered, events };
 }
 
 /**
- * The finishing order is drawn first with a fair shuffle. Each duck then gets
+ * The finishing order is drawn first with a fair shuffle; with spectators, the
+ * hits are drawn first and the order follows from them. Each duck then gets
  * its own run of surges, fades and cruising, scaled so that it reaches the line
  * exactly at its finishing time. The race is unpredictable to watch, but the
- * result is exactly the shuffled order.
+ * result is exactly the drawn order.
  */
 export function createRace(count: number, duration: number, options: RaceOptions = {}): Race {
-  const order = shuffle(Array.from({ length: count }, (_, i) => i));
   const spread = Math.min(8, Math.max(2, duration * 0.15));
 
   // Outside a photo finish the field strings out from part-way through, so the
@@ -181,6 +239,25 @@ export function createRace(count: number, duration: number, options: RaceOptions
   // Most races have a clear winner; about a quarter go down to the wire.
   const photoFinish = count > 1 && randFloat() < PHOTO_FINISH_CHANCE;
   const margin = photoFinish ? 0.03 + randFloat() * 0.06 : 0.5 + randFloat() * 0.8;
+
+  // A change of pace every few seconds, however long the race is.
+  const interval = Math.min(3.5, Math.max(1.2, duration / 40));
+  const knots = Math.max(6, Math.round(duration / interval));
+  const knotSeconds = duration / knots;
+  // The knots over which the first two in a photo finish swim level.
+  const shared = Math.min(knots - 1, Math.max(2, Math.ceil(4 / knotSeconds)));
+
+  // A longer race has a longer, slower river, so it takes a longer stop to lose the same ground.
+  const hitHold = Math.max(1, Math.round(Math.min(5.5, 2 + duration / 32) / knotSeconds));
+  const fightNight = options.spectators === true && duration >= FOOD_FIGHT_MIN_DURATION;
+  /** When the whole crowd lets fly. */
+  const foodFight = fightNight ? duration * (0.35 + randFloat() * 0.3) : null;
+  // Leave time to get going again, and leave the duel at the end of a photo finish alone.
+  const lastHit = duration - knotSeconds * (hitHold + (photoFinish ? shared + 2 : 1));
+  const hits = options.spectators ? planHits(count, duration, foodFight, lastHit, knotSeconds * (hitHold + 3)) : [];
+  const order = options.spectators
+    ? orderAfterHits(count, duration, hits)
+    : shuffle(Array.from({ length: count }, (_, i) => i));
 
   // Each duck's run is laid out on its own clock, 0 at the start and 1 at the
   // line. The clock runs at the pack's rate until the string-out, eases down
@@ -235,25 +312,15 @@ export function createRace(count: number, duration: number, options: RaceOptions
     return (lo + hi) / 2;
   };
 
-  // A change of pace every few seconds, however long the race is.
-  const interval = Math.min(3.5, Math.max(1.2, duration / 40));
-  const knots = Math.max(6, Math.round(duration / interval));
   const stretch = Math.min(15, duration * 0.25);
   const stretchKnot = Math.floor(((duration - stretch) / duration) * knots);
   // Aim for a lively but not cluttered river, whatever the size of the field.
   const hazardTarget = Math.min(24, Math.max(6, count));
   const hazardChance = options.hazards ? hazardTarget / (count * knots) : 0;
-  // The knots over which the first two in a photo finish swim level.
-  const shared = Math.min(knots - 1, Math.max(2, Math.ceil(4 / (duration / knots))));
-  const profileOptions: ProfileOptions = {
-    knots,
-    stretchKnot,
-    hazardChance,
-    hitChance: options.spectators ? Math.min(0.12, duration / HIT_EVERY / (count * knots)) : 0,
-    // The crowd leaves the duel at the end of a photo finish alone.
-    lastHitKnot: photoFinish ? knots - shared - 1 : knots - 2,
-  };
-  const buildProfiles = (): Profile[] => Array.from({ length: count }, () => buildProfile(profileOptions));
+  const hitKnots = Array.from({ length: count }, () => new Map<number, ThrownItem>());
+  for (const { duck, item, land } of hits) hitKnots[duck].set(Math.round(clock(duck, land) * knots) + 1, item);
+  const profileOptions: ProfileOptions = { knots, stretchKnot, hazardChance, hitHold };
+  const buildProfiles = (): Profile[] => hitKnots.map((mine) => buildProfile(profileOptions, mine));
   let profiles = buildProfiles();
 
   const locate = (i: number, t: number): { k: number; f: number } => {
@@ -313,10 +380,12 @@ export function createRace(count: number, duration: number, options: RaceOptions
   profiles.forEach((profile, duck) => {
     const at = (k: number): number => timeAt(duck, k / knots);
     for (const { knot, kind } of profile.events) {
-      const from = at(knot - 0.4);
-      const to = at(knot + 1.4);
+      const natural = kind === 'whirlpool' || kind === 'current' || kind === 'lilypad';
+      // A missile lands just as the duck starts to slow.
+      const from = at(knot - (natural ? 0.4 : 0.8));
+      const to = at(knot + (natural ? 1.4 : hitHold - 0.4));
       effectsByDuck[duck].push({ kind, from, to });
-      if (kind === 'whirlpool' || kind === 'current' || kind === 'lilypad') {
+      if (natural) {
         hazards.push({ duck, kind, at: progress(duck, at(knot + 0.5)), from, to });
       } else {
         throws.push({ duck, item: kind, hit: true, land: from, to, dx: 0, dy: 0 });
@@ -334,8 +403,7 @@ export function createRace(count: number, duration: number, options: RaceOptions
     return Array.from({ length: count }, (_, i) => i).sort((a, b) => pos[b] - pos[a]);
   };
 
-  // Most throws miss. They change nothing but the state of the river.
-  let foodFight: number | null = null;
+  // Plenty of throws miss. They change nothing but the state of the river.
   if (options.spectators) {
     const addMiss = (land: number, reach = 1.2): void => {
       // Aimed at the front half of the field, where the camera is.
@@ -346,9 +414,8 @@ export function createRace(count: number, duration: number, options: RaceOptions
     };
     const lastMiss = duration - 1;
     for (let t = 1.5 + randFloat(); t < lastMiss; t += MISS_EVERY * (0.4 + randFloat() * 1.2)) addMiss(t);
-    if (duration >= FOOD_FIGHT_MIN_DURATION) {
-      foodFight = duration * (0.35 + randFloat() * 0.3);
-      for (let k = 0; k < FOOD_FIGHT_THROWS; k++) addMiss(foodFight + 0.6 + randFloat() * FOOD_FIGHT_SECONDS, 4);
+    if (foodFight !== null) {
+      for (let k = 0; k < FOOD_FIGHT_MISSES; k++) addMiss(foodFight + 0.6 + randFloat() * FOOD_FIGHT_SECONDS, 4);
     }
     throws.sort((a, b) => a.land - b.land);
   }

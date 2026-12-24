@@ -267,6 +267,34 @@ export function drawFloating(ctx: Ctx, item: ThrownItem, x: number, y: number, s
   ctx.restore();
 }
 
+const HIT_WORDS: Record<ThrownItem, string> = {
+  tomato: 'SPLAT!',
+  pie: 'SPLAT!',
+  ball: 'BOING!',
+  boot: 'BONK!',
+  bread: 'NOM!',
+};
+
+/** The comic-book word that bursts out as a throw connects. */
+export function drawHitWord(ctx: Ctx, item: ThrownItem, x: number, y: number, since: number, s: number): void {
+  if (since > 1.1) return;
+  const grow = Math.min(1, since / 0.12);
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, (1.1 - since) / 0.3);
+  ctx.translate(x, y - since * s * 0.15);
+  ctx.rotate(-0.14);
+  ctx.font = `900 ${s * 0.32 * grow}px ui-rounded, "SF Pro Rounded", "Nunito", "Trebuchet MS", system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = s * 0.09;
+  ctx.strokeStyle = INK;
+  ctx.strokeText(HIT_WORDS[item], 0, 0);
+  ctx.fillStyle = item === 'bread' ? '#8df07a' : '#ffd23f';
+  ctx.fillText(HIT_WORDS[item], 0, 0);
+  ctx.restore();
+}
+
 /** What a hit leaves on a duck of size s at (x, y): tomato, cream, or stars from a knock on the head. */
 export function drawMess(ctx: Ctx, item: ThrownItem, x: number, y: number, since: number, s: number): void {
   if (item === 'bread' || since > MESS_SECONDS) return;

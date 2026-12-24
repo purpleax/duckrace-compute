@@ -8,7 +8,8 @@ The service needs no origin server, database or external asset store.
 
 Enter a list of names, press start, and watch the ducks race down the river. The
 winner is drawn at random before the race begins, so every name has the same
-chance; the surges, fades and hazards only decide how the race looks.
+chance; the surges, fades and hazards only decide how the race looks. Turn on the
+optional spectators and what they throw helps to decide the result too.
 
 ## Features
 
@@ -79,10 +80,10 @@ Tick **River hazards and boosts** to add whirlpools, lily pads and fast currents
 to the river.
 
 Tick **Rowdy spectators** to line the bank with a crowd that throws things at the
-ducks. A pie, boot, tomato or beach ball slows a duck down, bread gives it a
-burst of speed, and most throws miss. Races of 20 seconds or more get one food
-fight, when the whole crowd throws at once. It is off unless you turn it on, and
-the result stays as fair as a race without it.
+ducks. A pie, boot, tomato or beach ball stops a duck in its tracks, bread gives
+it a burst of speed, and some throws miss. Hits count towards the result, so one
+can cost a duck the race. Races of 20 seconds or more get one food fight, when
+the whole crowd throws at once. It is off unless you turn it on.
 
 Untick **Show leaderboard** to hide the live top five. The browser remembers
 your choice. The podium and full finishing order still appear after the race.
@@ -141,6 +142,11 @@ the wheel takes two extra seconds to slow down.
 The finishing order is shuffled with the browser's cryptographic random source
 before the race starts. Each duck's run is then shaped so that it reaches the
 line in that order. Position in the list has no effect on the result.
+
+With **Rowdy spectators** on, the crowd's hits are drawn first, every duck being
+equally likely to be a target. Each duck also draws a random form, loses ground
+for each hit and gains it for bread, and the order follows from the total. A duck
+that is hit is less likely to win that race, but no name is favoured.
 
 In a simulation of 100,000 races with 25 entrants, every list position won
 between 3.88% and 4.12% of the time, against a fair share of 4%. Short runs are

@@ -1,7 +1,7 @@
 import { nearbySlices, pointerPosition } from './wheel';
 import { finishLineAt, glide, LINE_AT_FINISH } from './finish';
 import type { Effect, HazardKind, Race, Throw } from './raceEngine';
-import { drawCrowd, drawFloating, drawFlying, drawMess, launchPoint, THROW_SECONDS } from './spectators';
+import { drawCrowd, drawFloating, drawFlying, drawHitWord, drawMess, launchPoint, THROW_SECONDS } from './spectators';
 
 export interface RaceSceneState {
   /** Wall-clock seconds, drives bobbing and water. */
@@ -259,7 +259,7 @@ function drawDuck(
   // Surging ducks lean into it, fading ducks sit back.
   const lean = surging ? 0.09 : fading ? -0.07 : 0;
   const struck = effect === 'tomato' || effect === 'pie' || effect === 'ball' || effect === 'boot';
-  const tilt = effect === 'whirlpool' ? time * 7 : struck ? Math.sin(time * 16) * 0.24 : lean + Math.sin(time * speed * 0.8 + i) * (moving ? 0.07 : 0.03);
+  const tilt = effect === 'whirlpool' ? time * 7 : struck ? Math.sin(time * 16) * 0.32 : lean + Math.sin(time * speed * 0.8 + i) * (moving ? 0.07 : 0.03);
 
   if (surging) {
     // Spray and speed streaks kicked up behind a surging duck.
@@ -529,7 +529,7 @@ export function drawRace(ctx: Ctx, W: number, H: number, s: RaceSceneState): voi
   }
 
   // Misses float where they fell; hits leave their mark on the duck.
-  const itemSize = size * 0.17;
+  const itemSize = size * 0.21;
   const messes = new Map<number, Throw>();
   for (const thrown of race?.throws ?? []) {
     if (thrown.land > s.t) break;
@@ -555,6 +555,7 @@ export function drawRace(ctx: Ctx, W: number, H: number, s: RaceSceneState): voi
     starring.add(race.order[1]);
   }
   const starTags: (() => void)[] = [];
+  const hitWords: (() => void)[] = [];
 
   // Ducks and their name bubbles, back rows first so the pack piles up.
   const byLane = Array.from({ length: n }, (_, i) => i).sort((a, b) => s.lanes[a] - s.lanes[b]);
@@ -580,7 +581,10 @@ export function drawRace(ctx: Ctx, W: number, H: number, s: RaceSceneState): voi
       const effect = race && s.moving ? race.effect(i, s.t) : null;
       drawDuck(ctx, getSprite(i, ds, spriteScale), x, y, time, i, s.moving, race ? race.pace(i, s.t) : 1, effect, hop);
       const mess = messes.get(i);
-      if (mess) drawMess(ctx, mess.item, x, y - hop - ds * 0.2, s.t - mess.land, ds);
+      if (mess) {
+        drawMess(ctx, mess.item, x, y - hop - ds * 0.2, s.t - mess.land, ds);
+        hitWords.push(() => drawHitWord(ctx, mess.item, x + ds * 0.45, y - ds * 0.55, s.t - mess.land, ds));
+      }
     }
     if (starring.has(i)) {
       starTags.push(() => drawTag(ctx, s.names[i], x - ds * 0.04, y - hop - ds * 0.96, Math.max(11, ds * 0.24), W, '#ffd23f'));
@@ -598,6 +602,7 @@ export function drawRace(ctx: Ctx, W: number, H: number, s: RaceSceneState): voi
     const from = launchPoint(to.x, riverTop, k);
     drawFlying(ctx, thrown.item, { x: from.x - cam, y: from.y }, { x: to.x - cam, y: to.y }, flown, itemSize);
   });
+  for (const draw of hitWords) draw();
 }
 
 /**

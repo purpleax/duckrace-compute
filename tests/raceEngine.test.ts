@@ -166,7 +166,7 @@ describe('createRace', () => {
     expect(race.ranking(race.lastFinish + 1)).toEqual(race.order);
   });
 
-  it('spectators hit and miss without changing the result', () => {
+  it('spectators hit and miss, and the race still ends in the drawn order', () => {
     for (const [count, duration] of [[2, 5], [8, 60], [20, 30], [200, 120]]) {
       for (let r = 0; r < 10; r++) {
         const race = createRace(count, duration, { hazards: r % 2 === 0, spectators: true });
@@ -188,7 +188,7 @@ describe('createRace', () => {
     expect(quiet.foodFight).toBeNull();
   });
 
-  it('a hit slows a duck and bread speeds it up', () => {
+  it('a hit stops a duck and bread speeds it up', () => {
     const paces = { bread: [] as number[], missile: [] as number[] };
     for (let r = 0; r < 40; r++) {
       const race = createRace(10, 60, { spectators: true });
@@ -197,8 +197,25 @@ describe('createRace', () => {
       }
     }
     const mean = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length;
-    expect(mean(paces.bread)).toBeGreaterThan(1.35);
-    expect(mean(paces.missile)).toBeLessThan(0.7);
+    expect(mean(paces.bread)).toBeGreaterThan(1.8);
+    expect(mean(paces.missile)).toBeLessThan(0.4);
+  });
+
+  it('being hit makes a duck less likely to win, and bread more likely', () => {
+    const tally = { hit: [0, 0], spared: [0, 0], fed: [0, 0] };
+    for (let r = 0; r < 2000; r++) {
+      const race = createRace(8, 30, { spectators: true });
+      for (let duck = 0; duck < 8; duck++) {
+        const items = race.throws.filter((thrown) => thrown.hit && thrown.duck === duck).map((thrown) => thrown.item);
+        const bread = items.filter((item) => item === 'bread').length;
+        const group = items.length > bread ? 'hit' : bread ? 'fed' : 'spared';
+        tally[group][0] += race.order[0] === duck ? 1 : 0;
+        tally[group][1]++;
+      }
+    }
+    const rate = ([wins, runs]: number[]): number => wins / runs;
+    expect(rate(tally.hit)).toBeLessThan(rate(tally.spared) * 0.5);
+    expect(rate(tally.fed)).toBeGreaterThan(rate(tally.spared) * 1.2);
   });
 
   it.each([{}, { hazards: true, spectators: true }])('every duck wins about equally often with %o', (options) => {
