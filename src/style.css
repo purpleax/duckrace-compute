@@ -652,7 +652,7 @@ button:focus-visible {
 
 @keyframes flash {
   from {
-    opacity: 0.9;
+    opacity: 0.4; /* A camera flash that does not hide the ducks crossing. */
   }
   to {
     opacity: 0;
@@ -804,5 +804,78 @@ body.immersive .leaders {
 
   .ctl {
     min-width: 0;
+  }
+}
+
+/* The framed still that hangs beside the line after a photo finish. */
+.photo {
+  position: absolute;
+  left: 3%;
+  top: 50%;
+  margin: 0;
+  padding: 10px 10px 12px;
+  border: 3px solid #111;
+  border-radius: 8px;
+  background: var(--paper);
+  box-shadow: 0 8px 0 rgba(0, 0, 0, 0.35);
+  transform: translateY(-50%) rotate(-3deg);
+  animation: photo-in 0.5s cubic-bezier(0.2, 1.4, 0.4, 1);
+  pointer-events: none;
+}
+
+.photo[hidden] {
+  display: none;
+}
+
+.photo canvas {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: min(40vw, 460px);
+  max-height: 56vh;
+}
+
+.photo figcaption {
+  width: 0;
+  min-width: 100%;
+  margin-top: 8px;
+  color: var(--navy);
+  font-size: clamp(0.85rem, 1.6vw, 1.25rem);
+}
+
+.photo strong {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.photo ol {
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: decimal inside; /* Outside markers would be clipped with long names. */
+  font-weight: 700;
+}
+
+.photo li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 820px) {
+  .photo canvas {
+    max-height: 34vh;
+  }
+}
+
+@keyframes photo-in {
+  from {
+    transform: translateY(-50%) rotate(8deg) scale(0.3);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .photo {
+    animation: none;
   }
 }
