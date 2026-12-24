@@ -8,7 +8,8 @@ The service needs no origin server, database or external asset store.
 
 Enter a list of names, press start, and watch the ducks race down the river. The
 winner is drawn at random before the race begins, so every name has the same
-chance; the surges, fades and hazards only decide how the race looks.
+chance; the surges, fades and hazards only decide how the race looks. Turn on the
+optional spectators and what they throw helps to decide the result too.
 
 ## Features
 
@@ -22,6 +23,7 @@ chance; the surges, fades and hazards only decide how the race looks.
 - **Final stretch** mode, **photo finishes** in about one race in four, and a **podium**
 - **Distance markers**, a **leader spotlight** and an optional live top-five leaderboard
 - **River hazards and boosts** (optional): whirlpools, lily pads and fast currents
+- **Rowdy spectators** (optional): a crowd on the bank that throws pies, boots, tomatoes, beach balls and bread
 - **Saved name lists**, kept in the browser
 
 ## Build and run
@@ -76,6 +78,12 @@ finish line.
 
 Tick **River hazards and boosts** to add whirlpools, lily pads and fast currents
 to the river.
+
+Tick **Rowdy spectators** to line the bank with a crowd that throws things at the
+ducks. A pie, boot, tomato or beach ball stops a duck in its tracks, bread gives
+it a burst of speed, and some throws miss. Hits count towards the result, so one
+can cost a duck the race. Races of 20 seconds or more get one food fight, when
+the whole crowd throws at once. It is off unless you turn it on.
 
 Untick **Show leaderboard** to hide the live top five. The browser remembers
 your choice. The podium and full finishing order still appear after the race.
@@ -135,6 +143,11 @@ The finishing order is shuffled with the browser's cryptographic random source
 before the race starts. Each duck's run is then shaped so that it reaches the
 line in that order. Position in the list has no effect on the result.
 
+With **Rowdy spectators** on, the crowd's hits are drawn first, every duck being
+equally likely to be a target. Each duck also draws a random form, loses ground
+for each hit and gains it for bread, and the order follows from the total. A duck
+that is hit is less likely to win that race, but no name is favoured.
+
 In a simulation of 100,000 races with 25 entrants, every list position won
 between 3.88% and 4.12% of the time, against a fair share of 4%. Short runs are
 naturally streaky: over 50 races it is normal for one name to win five or six
@@ -154,6 +167,7 @@ times and for two or three names not to win at all.
 | --- | --- |
 | `src/raceEngine.ts` | Draws the result and builds each duck's run. No drawing code. |
 | `src/scene.ts` | Canvas drawing for the river, ducks, hazards and the wheel. |
+| `src/spectators.ts` | Canvas drawing for the crowd and the things it throws. |
 | `duck-sprites/` | The duck pictures. Every PNG in this folder is used; add or remove files to change the cast. |
 | `src/commentary.ts` | The race caller. |
 | `src/main.ts` | Page wiring, race flow, pause and clear, results. |

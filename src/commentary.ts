@@ -1,4 +1,4 @@
-import type { Race } from './raceEngine';
+import type { Effect, Race } from './raceEngine';
 
 const pick = <T>(items: T[]): T => items[Math.floor(Math.random() * items.length)];
 
@@ -6,6 +6,17 @@ const pick = <T>(items: T[]): T => items[Math.floor(Math.random() * items.length
 const MIN_GAP_MS = 3500;
 const FILLER_AFTER_MS = 6500;
 const CHECK_EVERY_MS = 300;
+
+const EFFECT_CALLS: Record<Effect, (name: string) => string> = {
+  whirlpool: (name) => `${name} is caught in a whirlpool!`,
+  lilypad: (name) => `${name} is stuck on a lily pad!`,
+  current: (name) => `${name} catches the current!`,
+  tomato: (name) => `${name} takes a tomato from the crowd!`,
+  pie: (name) => `${name} gets a pie in the face!`,
+  ball: (name) => `${name} is bonked by a beach ball!`,
+  boot: (name) => `Someone has thrown a boot at ${name}!`,
+  bread: (name) => `${name} darts after some bread!`,
+};
 
 /**
  * Watches a race and produces short race-caller lines: lead changes, runs from
@@ -44,21 +55,14 @@ export class RaceCaller {
       urgent = true;
     }
 
-    // River hazards and boosts.
+    // River hazards, boosts and whatever the crowd is throwing.
     for (const duck of rank) {
       const effect = race.effect(duck, t);
       if (!effect) {
         this.caught.delete(duck);
       } else if (!this.caught.has(duck)) {
         this.caught.add(duck);
-        if (!line) {
-          line =
-            effect === 'whirlpool'
-              ? `${name(duck)} is caught in a whirlpool!`
-              : effect === 'lilypad'
-                ? `${name(duck)} is stuck on a lily pad!`
-                : `${name(duck)} catches the current!`;
-        }
+        line ??= EFFECT_CALLS[effect](name(duck));
       }
     }
 

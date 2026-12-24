@@ -1,6 +1,7 @@
 import { nearbySlices, pointerPosition } from './wheel';
 import { finishLineAt, glide, LINE_AT_FINISH } from './finish';
-import type { HazardKind, Race } from './raceEngine';
+import type { Effect, HazardKind, Race, Throw } from './raceEngine';
+import { drawCrowd, drawFloating, drawFlying, drawHitWord, drawMess, launchPoint, THROW_SECONDS } from './spectators';
 
 export interface RaceSceneState {
   /** Wall-clock seconds, drives bobbing and water. */
@@ -12,6 +13,8 @@ export interface RaceSceneState {
   /** lanes[i] is the row entrant i swims in. */
   lanes: number[];
   duration: number;
+  /** Whether the bank is lined with a crowd. */
+  spectators: boolean;
   moving: boolean;
 }
 
@@ -244,7 +247,7 @@ function drawDuck(
   i: number,
   moving: boolean,
   pace: number,
-  effect: HazardKind | null,
+  effect: Effect | null,
   hop: number,
 ): void {
   const s = sprite.size;
@@ -255,7 +258,8 @@ function drawDuck(
   const bob = effect === 'lilypad' ? -Math.abs(Math.sin(time * 7)) * s * 0.14 : Math.sin(time * speed + i * 1.7) * s * 0.04;
   // Surging ducks lean into it, fading ducks sit back.
   const lean = surging ? 0.09 : fading ? -0.07 : 0;
-  const tilt = effect === 'whirlpool' ? time * 7 : lean + Math.sin(time * speed * 0.8 + i) * (moving ? 0.07 : 0.03);
+  const struck = effect === 'tomato' || effect === 'pie' || effect === 'ball' || effect === 'boot';
+  const tilt = effect === 'whirlpool' ? time * 7 : struck ? Math.sin(time * 16) * 0.32 : lean + Math.sin(time * speed * 0.8 + i) * (moving ? 0.07 : 0.03);
 
   if (surging) {
     // Spray and speed streaks kicked up behind a surging duck.
@@ -387,6 +391,25 @@ export function drawRace(ctx: Ctx, W: number, H: number, s: RaceSceneState): voi
     ctx.stroke();
   }
 
+  const top = riverTop + size * 0.2;
+  const usable = H - size * 0.45 - top;
+  const depthOf = (i: number): number => (n > 1 ? s.lanes[i] / (n - 1) : 0.5);
+  const sizeOf = (i: number): number => Math.round(size * (0.86 + 0.28 * depthOf(i)));
+  const laneY = (i: number): number => top + depthOf(i) * usable;
+
+  // Where each throw comes down: x along the river, y on screen.
+  const landing = (thrown: Throw): { x: number; y: number } => {
+    const ds = sizeOf(thrown.duck);
+    // Bread drops just in front of the duck's beak.
+    const ahead = thrown.hit && thrown.item === 'bread' ? 0.75 : thrown.dx;
+    const y = laneY(thrown.duck) - ds * 0.1 + thrown.dy * ds;
+    return {
+      x: (race ? race.progress(thrown.duck, thrown.land) : 0) * L - ds * 0.74 + ahead * ds,
+      y: Math.min(H - ds * 0.2, Math.max(riverTop + ds * 0.2, y)),
+    };
+  };
+  if (s.spectators) drawCrowd(ctx, W, riverTop, cam, time, s.t, race, (thrown) => landing(thrown).x);
+
   // River with rolling wave bands.
   ctx.fillStyle = '#2f93b9';
   ctx.fillRect(0, riverTop, W, riverH);
@@ -495,12 +518,6 @@ export function drawRace(ctx: Ctx, W: number, H: number, s: RaceSceneState): voi
 
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const spriteScale = n > 80 ? 1 : dpr;
-  const top = riverTop + size * 0.2;
-  const usable = H - size * 0.45 - top;
-  const depthOf = (i: number): number => (n > 1 ? s.lanes[i] / (n - 1) : 0.5);
-  const sizeOf = (i: number): number => Math.round(size * (0.86 + 0.28 * depthOf(i)));
-  const laneY = (i: number): number => top + depthOf(i) * usable;
-
   // River hazards sit in the lane of the duck that will meet them.
   if (race) {
     for (const h of race.hazards) {
@@ -508,6 +525,18 @@ export function drawRace(ctx: Ctx, W: number, H: number, s: RaceSceneState): voi
       const hx = h.at * L - cam - ds * 0.74;
       if (hx < -ds * 2 || hx > W + ds * 2) continue;
       drawHazard(ctx, h.kind, hx, laneY(h.duck) + ds * 0.28, ds, time);
+    }
+  }
+
+  // Misses float where they fell; hits leave their mark on the duck.
+  const itemSize = size * 0.21;
+  const messes = new Map<number, Throw>();
+  for (const thrown of race?.throws ?? []) {
+    if (thrown.land > s.t) break;
+    if (thrown.hit) messes.set(thrown.duck, thrown);
+    else {
+      const { x, y } = landing(thrown);
+      drawFloating(ctx, thrown.item, x - cam, y, s.t - thrown.land, itemSize);
     }
   }
 
@@ -526,6 +555,7 @@ export function drawRace(ctx: Ctx, W: number, H: number, s: RaceSceneState): voi
     starring.add(race.order[1]);
   }
   const starTags: (() => void)[] = [];
+  const hitWords: (() => void)[] = [];
 
   // Ducks and their name bubbles, back rows first so the pack piles up.
   const byLane = Array.from({ length: n }, (_, i) => i).sort((a, b) => s.lanes[a] - s.lanes[b]);
@@ -550,6 +580,11 @@ export function drawRace(ctx: Ctx, W: number, H: number, s: RaceSceneState): voi
       }
       const effect = race && s.moving ? race.effect(i, s.t) : null;
       drawDuck(ctx, getSprite(i, ds, spriteScale), x, y, time, i, s.moving, race ? race.pace(i, s.t) : 1, effect, hop);
+      const mess = messes.get(i);
+      if (mess) {
+        drawMess(ctx, mess.item, x, y - hop - ds * 0.2, s.t - mess.land, ds);
+        hitWords.push(() => drawHitWord(ctx, mess.item, x + ds * 0.45, y - ds * 0.55, s.t - mess.land, ds));
+      }
     }
     if (starring.has(i)) {
       starTags.push(() => drawTag(ctx, s.names[i], x - ds * 0.04, y - hop - ds * 0.96, Math.max(11, ds * 0.24), W, '#ffd23f'));
@@ -558,6 +593,16 @@ export function drawRace(ctx: Ctx, W: number, H: number, s: RaceSceneState): voi
     }
   }
   for (const draw of starTags) draw();
+
+  // Everything still in the air passes over the lot.
+  race?.throws.forEach((thrown, k) => {
+    const flown = 1 - (thrown.land - s.t) / THROW_SECONDS;
+    if (flown < 0 || flown >= 1) return;
+    const to = landing(thrown);
+    const from = launchPoint(to.x, riverTop, k);
+    drawFlying(ctx, thrown.item, { x: from.x - cam, y: from.y }, { x: to.x - cam, y: to.y }, flown, itemSize);
+  });
+  for (const draw of hitWords) draw();
 }
 
 /**

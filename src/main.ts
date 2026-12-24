@@ -1,6 +1,6 @@
 import './style.css';
 import { pointerPosition } from './wheel';
-import { bang, beep, cheer, fanfare, horn, quack, setMuted, tick } from './audio';
+import { bang, beep, cheer, fanfare, horn, quack, setMuted, splash, splat, tick } from './audio';
 import { RaceCaller } from './commentary';
 import { burst, clearConfetti, drawConfetti, firework } from './confetti';
 import { FINISH_HOLD_MS } from './finish';
@@ -57,6 +57,7 @@ const namesEl = $<HTMLTextAreaElement>('names');
 const namesNote = $('names-note');
 const durationEl = $<HTMLInputElement>('duration');
 const hazardsEl = $<HTMLInputElement>('hazards');
+const spectatorsEl = $<HTMLInputElement>('spectators');
 const leaderboardEl = $<HTMLInputElement>('leaderboard');
 const commentaryEl = $<HTMLInputElement>('commentary');
 const countEl = $('count');
@@ -81,6 +82,9 @@ let caller = new RaceCaller();
 let callerUntil = 0;
 let inStretch = false;
 let inSlowMo = false;
+/** How many of the crowd's throws have landed so far. */
+let landed = 0;
+let foodFightCalled = false;
 /** Each duck's place a couple of seconds ago, for the leaderboard arrows. */
 let placeBefore: number[] = [];
 let placeSnapshotAt = 0;
@@ -193,6 +197,8 @@ function reset(): void {
   raceT = 0;
   inStretch = false;
   inSlowMo = false;
+  landed = 0;
+  foodFightCalled = false;
   caller = new RaceCaller();
   placeBefore = [];
   callerEl.hidden = true;
@@ -280,7 +286,7 @@ async function startRace(): Promise<void> {
   const id = runId;
   raceNames = entrants.slice();
   lanes = shuffle(raceNames.map((_, i) => i));
-  race = createRace(raceNames.length, state.duration, { hazards: state.hazards });
+  race = createRace(raceNames.length, state.duration, { hazards: state.hazards, spectators: state.spectators });
   phase = 'countdown';
   timerEl.textContent = formatTime(state.duration);
   leadersEl.replaceChildren();
@@ -460,6 +466,17 @@ function frame(now: number): void {
         showBanner('FINAL STRETCH!', 2400);
         beep(true);
       }
+      if (phase === 'racing' && race.foodFight !== null && !foodFightCalled && t >= race.foodFight) {
+        foodFightCalled = true;
+        showBanner('FOOD FIGHT!', 2400);
+        cheer();
+      }
+      for (; landed < race.throws.length && race.throws[landed].land <= t; landed++) {
+        const { hit, item } = race.throws[landed];
+        if (!hit) splash();
+        else if (item === 'bread') quack();
+        else splat();
+      }
       if (phase === 'racing' && !paused) {
         const line = caller.update(race, raceNames, t, now);
         if (line) say(line, now);
@@ -480,6 +497,7 @@ function frame(now: number): void {
       names: idle ? entrants : raceNames,
       lanes: idle ? entrants.map((_, i) => i) : lanes,
       duration: state.duration,
+      spectators: state.spectators,
       moving: (phase === 'racing' && !paused) || (phase === 'finished' && !!race && t < race.lastFinish + 4),
     });
     if (photoDue) {
@@ -564,6 +582,10 @@ hazardsEl.addEventListener('change', () => {
   state.hazards = hazardsEl.checked;
   save();
 });
+spectatorsEl.addEventListener('change', () => {
+  state.spectators = spectatorsEl.checked;
+  save();
+});
 leaderboardEl.addEventListener('change', () => {
   state.leaderboard = leaderboardEl.checked;
   save();
@@ -623,6 +645,7 @@ setMuted(state.muted);
 namesEl.value = state.names;
 durationEl.value = String(state.duration);
 hazardsEl.checked = state.hazards;
+spectatorsEl.checked = state.spectators;
 leaderboardEl.checked = state.leaderboard;
 commentaryEl.checked = state.commentary;
 resize();
