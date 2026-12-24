@@ -166,11 +166,46 @@ describe('createRace', () => {
     expect(race.ranking(race.lastFinish + 1)).toEqual(race.order);
   });
 
-  it('every duck wins about equally often', () => {
+  it('spectators hit and miss without changing the result', () => {
+    for (const [count, duration] of [[2, 5], [8, 60], [20, 30], [200, 120]]) {
+      for (let r = 0; r < 10; r++) {
+        const race = createRace(count, duration, { hazards: r % 2 === 0, spectators: true });
+        expect(race.throws.length).toBeGreaterThan(0);
+        let landed = 0;
+        for (const thrown of race.throws) {
+          expect(thrown.land).toBeGreaterThanOrEqual(landed);
+          expect(thrown.land).toBeLessThan(race.lastFinish);
+          landed = thrown.land;
+          if (thrown.hit) expect(race.effect(thrown.duck, (thrown.land + thrown.to) / 2)).toBe(thrown.item);
+        }
+        expect(race.foodFight !== null).toBe(duration >= 20);
+        expect(race.ranking(duration)[0]).toBe(race.order[0]);
+        expect(race.ranking(race.lastFinish + 1)).toEqual(race.order);
+      }
+    }
+    const quiet = createRace(20, 60, { hazards: true });
+    expect(quiet.throws).toEqual([]);
+    expect(quiet.foodFight).toBeNull();
+  });
+
+  it('a hit slows a duck and bread speeds it up', () => {
+    const paces = { bread: [] as number[], missile: [] as number[] };
+    for (let r = 0; r < 40; r++) {
+      const race = createRace(10, 60, { spectators: true });
+      for (const { duck, hit, item, land, to } of race.throws) {
+        if (hit) paces[item === 'bread' ? 'bread' : 'missile'].push(race.pace(duck, (land + to) / 2));
+      }
+    }
+    const mean = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length;
+    expect(mean(paces.bread)).toBeGreaterThan(1.35);
+    expect(mean(paces.missile)).toBeLessThan(0.7);
+  });
+
+  it.each([{}, { hazards: true, spectators: true }])('every duck wins about equally often with %o', (options) => {
     const ducks = 6;
     const runs = 6000;
     const wins = new Array(ducks).fill(0);
-    for (let r = 0; r < runs; r++) wins[createRace(ducks, 10).order[0]]++;
+    for (let r = 0; r < runs; r++) wins[createRace(ducks, 10, options).order[0]]++;
     for (const w of wins) {
       expect(w).toBeGreaterThan(850);
       expect(w).toBeLessThan(1150);

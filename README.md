@@ -22,6 +22,7 @@ chance; the surges, fades and hazards only decide how the race looks.
 - **Final stretch** mode, **photo finishes** in about one race in four, and a **podium**
 - **Distance markers**, a **leader spotlight** and an optional live top-five leaderboard
 - **River hazards and boosts** (optional): whirlpools, lily pads and fast currents
+- **Rowdy spectators** (optional): a crowd on the bank that throws pies, boots, tomatoes, beach balls and bread
 - **Saved name lists**, kept in the browser
 
 ## Build and run
@@ -76,6 +77,12 @@ finish line.
 
 Tick **River hazards and boosts** to add whirlpools, lily pads and fast currents
 to the river.
+
+Tick **Rowdy spectators** to line the bank with a crowd that throws things at the
+ducks. A pie, boot, tomato or beach ball slows a duck down, bread gives it a
+burst of speed, and most throws miss. Races of 20 seconds or more get one food
+fight, when the whole crowd throws at once. It is off unless you turn it on, and
+the result stays as fair as a race without it.
 
 Untick **Show leaderboard** to hide the live top five. The browser remembers
 your choice. The podium and full finishing order still appear after the race.
@@ -154,6 +161,7 @@ times and for two or three names not to win at all.
 | --- | --- |
 | `src/raceEngine.ts` | Draws the result and builds each duck's run. No drawing code. |
 | `src/scene.ts` | Canvas drawing for the river, ducks, hazards and the wheel. |
+| `src/spectators.ts` | Canvas drawing for the crowd and the things it throws. |
 | `duck-sprites/` | The duck pictures. Every PNG in this folder is used; add or remove files to change the cast. |
 | `src/commentary.ts` | The race caller. |
 | `src/main.ts` | Page wiring, race flow, pause and clear, results. |

@@ -104,6 +104,17 @@ function noise(dur: number, freq: number, vol: number, attack: number): void {
   source.start(t0);
 }
 
+/** Something soft hits a duck. */
+export function splat(): void {
+  noise(0.16, 480, 0.22, 0.005);
+  tone(210, 0.14, { type: 'triangle', vol: 0.1, slideTo: 80 });
+}
+
+/** Something lands in the river. */
+export function splash(): void {
+  noise(0.35, 1500, 0.05, 0.03);
+}
+
 /** The crowd on the bank roars, then settles. */
 export function cheer(): void {
   noise(5, 1100, 0.16, 0.5);
